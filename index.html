@@ -79,6 +79,10 @@ section h2{font-size:24px;margin-bottom:4px}.hint{color:var(--mute);font-size:14
 label{display:grid;gap:6px;font-size:14px;color:var(--mute);margin-top:12px}
 .sum{display:grid;gap:6px}.sum div{display:flex;justify-content:space-between;gap:10px;font-size:15px}.sum .total{border-top:1px solid var(--line);padding-top:8px;font-weight:600}
 details{border-top:1px solid var(--line);padding:10px 0}details:first-of-type{border-top:0}summary{cursor:pointer;font-weight:500;min-height:28px}details p{margin:6px 0 0;color:var(--mute);font-size:15px}
+.music{position:fixed;right:12px;top:12px;z-index:6;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;min-width:44px;padding:8px 12px;border-radius:999px;border:1px solid var(--gold);background:light-dark(rgba(255,253,247,.92),rgba(34,28,22,.92));color:var(--goldD);font-size:14px;font-weight:600;cursor:pointer;box-shadow:0 6px 16px -10px rgba(140,105,30,.7);backdrop-filter:blur(6px)}
+.music .eq{display:inline-flex;gap:2px;align-items:flex-end;height:14px}.music .eq i{width:3px;height:4px;background:currentColor;border-radius:2px}
+.music[aria-pressed=true] .eq i{animation:eq 1s ease-in-out infinite}.music[aria-pressed=true] .eq i:nth-child(2){animation-delay:.2s}.music[aria-pressed=true] .eq i:nth-child(3){animation-delay:.4s}
+@keyframes eq{0%,100%{height:4px}50%{height:14px}}
 .send{position:fixed;left:0;right:0;bottom:0;padding:12px 14px 18px;background:linear-gradient(transparent,var(--bg) 30%)}
 .send a{display:flex;justify-content:center;align-items:center;gap:10px;max-width:640px;margin:auto;min-height:56px;border-radius:999px;background:#1FA855;color:#fff;font-weight:600;text-decoration:none;font-size:17px;box-shadow:0 10px 24px -10px rgba(31,168,85,.8)}
 .send a[aria-disabled=true]{background:var(--sand);color:var(--mute);box-shadow:none;pointer-events:none}
@@ -140,6 +144,7 @@ footer a{color:var(--goldD)}
 
   <footer id="foot"></footer>
 </main>
+<button type="button" class="music" id="music" aria-pressed="false" aria-label="Tocar música ambiente"><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span><span id="musicTxt">♪</span></button>
 <div class="send"><a id="go" target="_blank" rel="noopener" aria-disabled="true" href="#"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.4 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.7-.1 1.4z"/></svg><span id="goText">Escolha um serviço</span></a></div>
 
 <script>
@@ -291,6 +296,54 @@ try { $('#name').value = localStorage.getItem('ma_nome') || ''; } catch { /* sem
   sh.style.webkitMaskImage = sh.style.maskImage = `url("${img.src}")`; }
 drawCats(); drawDays(); drawTimes(); update();
 }
+
+// ---------- música ambiente instrumental (gerada no navegador, sem arquivo e sem direitos autorais)
+{
+  let ctx = null, master = null, timer = null, step = 0;
+  const btn = document.getElementById('music'), txt = document.getElementById('musicTxt');
+  const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  // progressão suave: Fmaj7 – Em7 – Dm7 – Cmaj9 (notas MIDI)
+  const CHORDS = [[53, 57, 60, 64], [52, 55, 59, 62], [50, 53, 57, 60], [48, 52, 55, 62]];
+  const MELODY = [72, 76, 79, 77, 76, 72, 74, 71, 69, 72, 74, 76, 79, 76, 74, 72];
+  function voice(freq, t, dur, vol, type) {
+    const o = ctx.createOscillator(), g = ctx.createGain(), f = ctx.createBiquadFilter();
+    o.type = type; o.frequency.value = freq; f.type = 'lowpass'; f.frequency.value = type === 'sine' ? 2400 : 900;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + (type === 'sine' ? 0.02 : 1.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(f); f.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.1);
+  }
+  function bar() {
+    const t = ctx.currentTime + 0.05, chord = CHORDS[Math.floor(step / 4) % CHORDS.length];
+    if (step % 4 === 0) chord.forEach((n) => { voice(hz(n), t, 4.6, 0.035, 'triangle'); voice(hz(n) * 1.003, t, 4.6, 0.02, 'sine'); });
+    if (step % 4 === 0) voice(hz(chord[0] - 12), t, 4.2, 0.05, 'sine');
+    voice(hz(MELODY[step % MELODY.length]), t, 1.8, 0.03, 'sine');               // sino suave
+    if (step % 2) voice(hz(MELODY[(step + 5) % MELODY.length] + 12), t + 0.5, 1.2, 0.012, 'sine');
+    step++;
+  }
+  function start() {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === 'suspended') ctx.resume();
+    master = ctx.createGain(); master.gain.value = 0;
+    const delay = ctx.createDelay(), fb = ctx.createGain(); delay.delayTime.value = 0.38; fb.gain.value = 0.28;
+    master.connect(ctx.destination); master.connect(delay); delay.connect(fb); fb.connect(delay); delay.connect(ctx.destination);
+    master.gain.linearRampToValueAtTime(0.9, ctx.currentTime + 2);
+    bar(); timer = setInterval(bar, 1150);
+  }
+  function stop() {
+    clearInterval(timer); timer = null;
+    if (master) { const m = master; m.gain.cancelScheduledValues(ctx.currentTime); m.gain.setValueAtTime(m.gain.value, ctx.currentTime); m.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.8); setTimeout(() => m.disconnect(), 1000); }
+  }
+  btn.addEventListener('click', () => {
+    try {
+      const on = btn.getAttribute('aria-pressed') !== 'true';
+      on ? start() : stop();
+      btn.setAttribute('aria-pressed', String(on)); txt.textContent = on ? 'Pausar' : '♪';
+      btn.setAttribute('aria-label', on ? 'Pausar música ambiente' : 'Tocar música ambiente');
+    } catch { btn.hidden = true; }   // navegador sem suporte a áudio
+  });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && timer) btn.click(); });
+}
+
 </script>
 </body>
 </html>
